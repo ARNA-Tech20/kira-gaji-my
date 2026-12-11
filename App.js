@@ -24,7 +24,7 @@ import {
 } from './src/ui/components';
 import { HELP } from './src/ui/help';
 import ReliefAccordion from './src/ui/ReliefAccordion';
-import ReceiptsTab from './src/ui/ReceiptsTab';
+import ReceiptsTab, { UNDO_MS } from './src/ui/ReceiptsTab';
 import AnimatedSplash from './src/ui/Splash';
 
 const TABS = [
@@ -50,7 +50,8 @@ function Main({ onReady }) {
   const [tab, setTab] = useState('cukai');
   const [profile, setProfile] = useState(DEFAULT_PROFILE);
   const [loaded, setLoaded] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState(null); // { msg, action }
+  const [notesOpen, setNotesOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [showReliefs, setShowReliefs] = useState(false);
   const [receipts, setReceipts] = useState([]);
@@ -68,9 +69,11 @@ function Main({ onReady }) {
     profilesRef.current = profiles;
   }, [profiles]);
 
-  const flash = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2200);
+  const toastTimer = useRef(null);
+  const flash = (msg, action) => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, action, id: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), action ? UNDO_MS : 2200);
   };
 
   // Muat profil aktif dan resitnya
@@ -480,22 +483,49 @@ function Main({ onReady }) {
         </View>
 
         <View style={s.disclaimer}>
-          <Text style={s.note}>
-            Anggaran cukai pendapatan individu pemastautin sahaja. Bukan nasihat cukai dan tidak berkaitan dengan LHDN. Jumlah
-            muktamad ialah yang dikira dalam e-Filing (MyTax). Kadar disemak {fmtDate(RATES.lastVerified)}.
-          </Text>
-          {RATES.sources.map((src) => (
-            <Text key={src.url} style={s.link} onPress={() => Linking.openURL(src.url)}>
-              {src.label}
-            </Text>
-          ))}
+          <Pressable
+            onPress={() => setNotesOpen((v) => !v)}
+            style={s.notesToggle}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: notesOpen }}
+          >
+            <Text style={s.notesToggleText}>Anggaran sahaja · Sumber & penafian</Text>
+            <Ionicons name={notesOpen ? 'chevron-up' : 'chevron-forward'} size={14} color={t.muted} />
+          </Pressable>
+          {notesOpen && (
+            <FadeIn>
+              <Text style={s.note}>
+                Anggaran cukai pendapatan individu pemastautin sahaja. Bukan nasihat cukai dan tidak berkaitan dengan LHDN.
+                Jumlah muktamad ialah yang dikira dalam e-Filing (MyTax). Kadar disemak {fmtDate(RATES.lastVerified)}.
+              </Text>
+              {RATES.sources.map((src) => (
+                <Text key={src.url} style={s.link} onPress={() => Linking.openURL(src.url)}>
+                  {src.label}
+                </Text>
+              ))}
+            </FadeIn>
+          )}
         </View>
       </ScrollView>
 
       {!!toast && (
-        <FadeIn key={toast} style={s.toast}>
-          <Ionicons name="checkmark-circle" size={18} color={t.heroText} />
-          <Text style={s.toastText}>{toast}</Text>
+        <FadeIn key={toast.id} style={s.toast}>
+          <Ionicons name={toast.action ? 'trash-outline' : 'checkmark-circle'} size={18} color={t.heroText} />
+          <Text style={[s.toastText, { flex: 1 }]}>{toast.msg}</Text>
+          {!!toast.action && (
+            <Pressable
+              onPress={() => {
+                clearTimeout(toastTimer.current);
+                setToast(null);
+                toast.action.onPress();
+              }}
+              style={s.toastAction}
+              accessibilityRole="button"
+              hitSlop={8}
+            >
+              <Text style={s.toastActionText}>{toast.action.label}</Text>
+            </Pressable>
+          )}
         </FadeIn>
       )}
       <HelpSheet visible={helpOpen} onClose={() => setHelpOpen(false)} content={HELP[tab]} t={t} />
@@ -559,7 +589,9 @@ const makeStyles = (t) =>
     chipText: { color: t.heroText, fontSize: 12, fontWeight: '600' },
     resetLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, marginTop: 4 },
     note: { color: t.muted, fontSize: 12, lineHeight: 18, marginTop: 10 },
-    disclaimer: { marginTop: 28, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 12 },
+    disclaimer: { marginTop: 24, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 4 },
+    notesToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+    notesToggleText: { color: t.muted, fontSize: 12, fontWeight: '600' },
     link: { color: t.accent, fontSize: 12, marginTop: 6 },
     toast: {
       position: 'absolute',
@@ -575,4 +607,6 @@ const makeStyles = (t) =>
       gap: 8,
     },
     toastText: { color: t.heroText, fontWeight: '600' },
+    toastAction: { paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
+    toastActionText: { color: '#FAC775', fontWeight: '800', fontSize: 14, letterSpacing: 0.3 },
   });

@@ -2,14 +2,14 @@
   "expo": {
     "name": "KIRA GAJI MY",
     "slug": "kira-gaji",
-    "version": "1.12.2",
+    "version": "1.12.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B3D2E",
     "android": {
       "package": "com.rickyazwan.kiragaji",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
@@ -73,7 +73,8 @@
             "extraProguardRules": "# Room: R8 membuang konstruktor *_Impl yang dicari secara refleksi (crash WorkDatabase semasa app dibuka)\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-dontwarn androidx.work.**"
           }
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

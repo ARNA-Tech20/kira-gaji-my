@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image, Modal, ScrollView, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import {
   RECEIPT_CATEGORIES, RECEIPT_GROUPS, categoryOf, groupOf, folderSummary, receiptYears, sortReceipts, toDisplayDate,
   todayISO, parseDate, validateReceipt, yearOf,
 } from '../calc/receipts';
-import { addReceipt, deleteReceipt, pickImage } from '../receiptStore';
+import { addReceipt, deleteReceiptFile, pickImage, removeReceipt, restoreReceipt } from '../receiptStore';
 import { exportReceiptsPdf } from '../pdf/receiptsPdf';
 import { exportReceiptsXlsx } from '../export/exportXlsx';
 import { canAddReceipt, limitsFor, pdfAccess, receiptsLeft } from '../billing/plans';
@@ -28,6 +29,8 @@ const GROUP_COLOR = {
 const groupColor = (g) => GROUP_COLOR[g] || '#9FD4BE';
 
 const iconFor = (c) => (c.key === 'life' ? 'heart-outline' : groupOf(c.group)?.icon || 'folder-outline');
+
+export const UNDO_MS = 5000;
 
 export default function ReceiptsTab({
   receipts, setReceipts, year, setYear, folder, setFolder, t, flash, heroStyle,
@@ -97,18 +100,26 @@ export default function ReceiptsTab({
 
   const left = receiptsLeft(tier, sum.count);
 
-  const remove = (r) =>
-    Alert.alert('Padam resit?', `${toDisplayDate(r.date)} · ${rm(r.amount)}\nGambar juga akan dipadam dari telefon.`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Padam',
-        style: 'destructive',
-        onPress: async () => {
-          setReceipts(await deleteReceipt(receipts, r.id));
-          flash('Resit dipadam');
-        },
+  // Padam terus, beri peluang "Undur" beberapa saat sebelum gambar dibuang
+  const latest = useRef(receipts);
+  useEffect(() => {
+    latest.current = receipts;
+  }, [receipts]);
+  const remove = async (r) => {
+    setReceipts(await removeReceipt(latest.current, r.id));
+    let undone = false;
+    const purge = setTimeout(() => {
+      if (!undone) deleteReceiptFile(r.uri);
+    }, UNDO_MS + 500);
+    flash('Resit dipadam', {
+      label: 'Undur',
+      onPress: async () => {
+        undone = true;
+        clearTimeout(purge);
+        setReceipts(await restoreReceipt(latest.current, r));
       },
-    ]);
+    });
+  };
 
   const s = styles(t);
   const cat = folder && categoryOf(folder);
@@ -485,6 +496,21 @@ function AddReceiptSheet({ visible, initialCategory, defaultYear, recent = [], o
   }
   if (!visible && openedFor) setOpenedFor(false);
 
+  const [iosPicker, setIosPicker] = useState(false);
+  const iso = parseDate(date);
+  const pickerValue = iso ? new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) : new Date();
+  const openPicker = () => {
+    if (Platform.OS !== 'android') return setIosPicker((v) => !v);
+    DateTimePickerAndroid.open({
+      value: pickerValue,
+      mode: 'date',
+      maximumDate: new Date(),
+      onChange: (e, d) => {
+        if (e.type === 'set' && d) setDate(toDisplayDate(todayISO(d)));
+      },
+    });
+  };
+
   const s = styles(t);
 
   const chip = (c, prefix) => {
@@ -578,20 +604,60 @@ function AddReceiptSheet({ visible, initialCategory, defaultYear, recent = [], o
             {!!errors.category && <Text style={s.err}>{errors.category}</Text>}
 
             <Text style={[s.label, { marginTop: 12 }]}>Tarikh resit</Text>
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            {Platform.OS === 'web' ? (
               <TextInput
                 value={date}
                 onChangeText={setDate}
                 placeholder="HH/BB/TTTT"
                 placeholderTextColor={t.muted}
-                keyboardType="numbers-and-punctuation"
-                style={[s.input, { flex: 1 }]}
+                style={s.input}
                 accessibilityLabel="Tarikh resit"
               />
-              <Pressable onPress={() => setDate(toDisplayDate(todayISO()))} style={s.smallChip} accessibilityRole="button">
-                <Text style={{ color: t.accent, fontWeight: '700', fontSize: 13 }}>Hari ini</Text>
+            ) : (
+              <Pressable
+                onPress={openPicker}
+                style={[s.input, s.dateField]}
+                accessibilityRole="button"
+                accessibilityLabel="Tarikh resit"
+                accessibilityHint="Buka kalendar"
+              >
+                <Ionicons name="calendar-outline" size={18} color={t.accent} />
+                <Text style={[s.dateText, { color: date ? t.text : t.muted }]}>{longDate(date) || 'Pilih tarikh'}</Text>
+                <Ionicons name="chevron-down" size={16} color={t.muted} />
               </Pressable>
+            )}
+            <View style={s.dateChips}>
+              {[
+                ['Hari ini', 0],
+                ['Semalam', 1],
+              ].map(([label, back]) => {
+                const v = toDisplayDate(daysAgoISO(back));
+                const on = date === v;
+                return (
+                  <Pressable
+                    key={label}
+                    onPress={() => setDate(v)}
+                    style={[s.dateChip, on && { backgroundColor: t.accent, borderColor: t.accent }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={{ color: on ? '#fff' : t.accent, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
+            {iosPicker && (
+              <DateTimePicker
+                value={pickerValue}
+                mode="date"
+                display="inline"
+                maximumDate={new Date()}
+                onChange={(e, d) => {
+                  setIosPicker(false);
+                  if (e.type === 'set' && d) setDate(toDisplayDate(todayISO(d)));
+                }}
+              />
+            )}
             {!!errors.date && <Text style={s.err}>{errors.date}</Text>}
 
             <View style={{ height: 12 }} />
@@ -619,6 +685,23 @@ function AddReceiptSheet({ visible, initialCategory, defaultYear, recent = [], o
       </KeyboardAvoidingView>
     </Modal>
   );
+}
+
+const BULAN = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const HARI = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+
+function daysAgoISO(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return todayISO(d);
+}
+
+// "Rabu, 11 Dis 2026" untuk paparan medan tarikh
+function longDate(display) {
+  const iso = parseDate(display);
+  if (!iso) return display;
+  const d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 const styles = (t) =>
@@ -686,6 +769,10 @@ const styles = (t) =>
     label: { color: t.muted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, minHeight: 36 },
+    dateField: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    dateText: { flex: 1, fontSize: 16, fontWeight: '600' },
+    dateChips: { flexDirection: 'row', gap: 8, marginTop: 8 },
+    dateChip: { borderWidth: 1, borderColor: t.line, backgroundColor: t.accentSoft, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' },
     smallChip: { backgroundColor: t.accentSoft, borderRadius: 12, paddingHorizontal: 12, height: 48, alignItems: 'center', justifyContent: 'center' },
     input: { backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 14, paddingHorizontal: 14, height: 48, color: t.text, fontSize: 16 },
     err: { color: t.warnFg, fontSize: 12, marginTop: 4 },

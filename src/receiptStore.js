@@ -79,15 +79,28 @@ export async function updateReceipt(list, id, patch) {
   return persist(list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 }
 
+export async function deleteReceiptFile(uri) {
+  if (!uri) return;
+  try {
+    await FileSystem.deleteAsync(uri, { idempotent: true });
+  } catch {
+    // fail mungkin sudah tiada
+  }
+}
+
+// Buang dari senarai sahaja; gambar kekal supaya boleh diundur
+export async function removeReceipt(list, id) {
+  return persist(list.filter((x) => x.id !== id));
+}
+
+export async function restoreReceipt(list, r) {
+  if (list.some((x) => x.id === r.id)) return list;
+  return persist([r, ...list]);
+}
+
 export async function deleteReceipt(list, id) {
   const r = list.find((x) => x.id === id);
-  if (r?.uri) {
-    try {
-      await FileSystem.deleteAsync(r.uri, { idempotent: true });
-    } catch {
-      // fail mungkin sudah tiada
-    }
-  }
+  await deleteReceiptFile(r?.uri);
   return persist(list.filter((x) => x.id !== id));
 }
 

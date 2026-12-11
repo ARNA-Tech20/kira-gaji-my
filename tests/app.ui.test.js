@@ -79,6 +79,13 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3 },
   SchedulableTriggerInputTypes: { MONTHLY: 'monthly' },
 }));
+jest.mock('@react-native-community/datetimepicker', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  const Picker = (props) =>
+    React.createElement(Text, { accessibilityLabel: 'Kalendar', onPress: () => props.onChange({ type: 'set' }, new Date(new Date().getFullYear(), 0, 15)) }, 'kalendar');
+  return { __esModule: true, default: Picker, DateTimePickerAndroid: { open: jest.fn() } };
+});
 jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(() => Promise.resolve({ uri: 'file:///cache/print.pdf' })) }));
 
 // Persekitaran Node tiada pemacu animasi natif: jadikan animasi selesai serta-merta.
@@ -263,8 +270,8 @@ describe('Tab Resit', () => {
     expect(Sharing.shareAsync.mock.calls[0][1]).toMatchObject({ mimeType: 'application/pdf' });
   });
 
-  test('resit boleh dipadam dari folder', async () => {
-    jest.spyOn(Alert, 'alert').mockImplementation((title, msg, buttons) => buttons.find((b) => b.style === 'destructive').onPress());
+  test('resit dipadam tanpa dialog dan gambar dibuang selepas tempoh undur', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
     await renderApp();
     await fireEvent.press(screen.getByText('Resit'));
     await addLifestyleReceipt('50');
@@ -272,8 +279,45 @@ describe('Tab Resit', () => {
     await act(async () => {
       await fireEvent.press(await screen.findByLabelText('Padam resit RM 50.00'));
     });
-    await waitFor(() => expect(FileSystem.deleteAsync).toHaveBeenCalled());
+    expect(alert).not.toHaveBeenCalled();
+    expect(await screen.findByText('Resit dipadam')).toBeTruthy();
+    expect(screen.getByText('Undur')).toBeTruthy();
+    expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+    await waitFor(() => expect(FileSystem.deleteAsync).toHaveBeenCalled(), { timeout: 9000 });
+    expect(screen.queryByText('Undur')).toBeNull();
     expect(await screen.findByText(/Belum ada resit/)).toBeTruthy();
+  }, 20000);
+
+  test('Undur memulihkan resit yang dipadam', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByText('Resit'));
+    await addLifestyleReceipt('50');
+    await fireEvent.press(await screen.findByLabelText('Folder Gaya hidup, 1 resit, RM 50.00'));
+    await act(async () => {
+      await fireEvent.press(await screen.findByLabelText('Padam resit RM 50.00'));
+    });
+    expect(await screen.findByText(/Belum ada resit/)).toBeTruthy();
+    await act(async () => {
+      await fireEvent.press(screen.getByText('Undur'));
+    });
+    expect(await screen.findByLabelText('Padam resit RM 50.00')).toBeTruthy();
+    const saved = JSON.parse(await AsyncStorage.getItem('kiragaji.receipts.v1'));
+    expect(saved).toHaveLength(1);
+    expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+  });
+
+  test('tarikh dipilih dari kalendar atau cip Semalam', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByText('Resit'));
+    await fireEvent.press(screen.getByLabelText('Tambah resit'));
+    await fireEvent.press(await screen.findByLabelText('Tarikh resit'));
+    await fireEvent.press(await screen.findByLabelText('Kalendar'));
+    const Y = new Date().getFullYear();
+    expect(screen.getByText(new RegExp(`15 Jan ${Y}`))).toBeTruthy();
+    await fireEvent.press(screen.getByText('Semalam'));
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    expect(screen.getByText(new RegExp(`, ${d.getDate()} `))).toBeTruthy();
   });
 });
 
@@ -394,6 +438,14 @@ describe('Langganan', () => {
 });
 
 describe('Fokus cukai LHDN', () => {
+  test('nota kaki dilipat kepada satu baris', async () => {
+    await renderApp();
+    expect(screen.queryByText(/Bukan nasihat cukai/)).toBeNull();
+    await fireEvent.press(screen.getByText('Anggaran sahaja · Sumber & penafian'));
+    expect(screen.getByText(/Bukan nasihat cukai/)).toBeTruthy();
+    expect(screen.getByText('MyTax - e-Filing')).toBeTruthy();
+  });
+
   test('hanya tab Cukai LHDN dan Resit; tiada gaji bersih atau zakat', async () => {
     await renderApp();
     expect(screen.getByText('Cukai LHDN')).toBeTruthy();
