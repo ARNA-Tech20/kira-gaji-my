@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, Text, Pressable, StyleSheet, useColorScheme, Linking } from 'react-native';
+import { ScrollView, View, Text, Pressable, StyleSheet, useColorScheme, Linking, Image } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 
-import { annualTax } from './src/calc/tax';
+import { annualTax, marginalRate } from './src/calc/tax';
 import { RATES } from './src/calc/rates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_PROFILE, loadProfile, saveProfileDebounced, resetProfile } from './src/storage';
@@ -20,7 +20,7 @@ import AdBanner from './src/components/AdBanner';
 import { THEMES, SEG, rm, num, fmtDate } from './src/ui/theme';
 import { AnimatedNumber, FadeIn, PressableScale } from './src/ui/motion';
 import {
-  TabBar, MoneyField, LockedField, ToggleRow, Stepper, Segmented, Card, Row, HelpSheet, StatusBanner, SectionHeader,
+  TabBar, MoneyField, LockedField, ToggleRow, Stepper, Segmented, Card, Row, HelpSheet, StatusBanner, SectionHeader, BreakdownBar, Legend,
 } from './src/ui/components';
 import { HELP } from './src/ui/help';
 import ReliefAccordion from './src/ui/ReliefAccordion';
@@ -216,6 +216,7 @@ function Main({ onReady }) {
     <SafeAreaView style={s.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="auto" />
       <View style={s.header}>
+        <Image source={require('./assets/icon.png')} style={s.logo} accessibilityIgnoresInvertColors />
         <View style={{ flex: 1 }}>
           <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>KIRA GAJI</Text>
           <Text style={s.subtitle} numberOfLines={1}>
@@ -279,50 +280,82 @@ function Main({ onReady }) {
       >
         {/* key={tab} memaksa kandungan dipasang semula supaya animasi masuk berulang setiap kali tukar tab */}
         <View key={tab}>
-          {tab !== 'resit' && (
-            <FadeIn>
-              <MoneyField label="Gaji kasar bulanan" value={P.gross} onChange={set('gross')} t={t} />
-            </FadeIn>
-          )}
-
           {tab === 'cukai' && (
             <>
-              <FadeIn delay={60}>
+              <FadeIn delay={40}>
                 <View style={s.hero}>
-                  <Text style={s.heroLabel}>Cukai setahun anggaran</Text>
+                  <View style={s.heroTop}>
+                    <Text style={s.heroLabel}>Cukai setahun anggaran</Text>
+                    <View style={s.bandPill}>
+                      <Text style={s.bandText}>Kurungan {Math.round(marginalRate(tax.chargeable) * 100)}%</Text>
+                    </View>
+                  </View>
                   <AnimatedNumber value={tax.taxPayable} format={rm} style={s.heroValue} />
-                  <View style={s.heroChips}>
-                    <View style={s.chip}>
-                      <Text style={s.chipText}>
-                        {tax.taxPayable > 0 && tax.monthlyEstimate === 0 ? 'PCB tidak dipotong (bawah RM10 sebulan)' : `≈ ${rm(tax.monthlyEstimate)}/bulan`}
+                  <Text style={s.heroSub}>
+                    {tax.taxPayable > 0 && tax.monthlyEstimate === 0
+                      ? 'PCB tidak dipotong (bawah RM10 sebulan)'
+                      : `≈ ${rm(tax.monthlyEstimate)}/bulan`}
+                    {'  ·  '}Kadar efektif {tax.effectiveRate}%
+                  </Text>
+
+                  <View style={s.heroDivider} />
+                  <Text style={s.heroCaption}>Pendapatan setahun {rm(tax.annualGross)}</Text>
+                  <BreakdownBar
+                    segments={[
+                      { key: 'relief', value: Math.min(tax.totalReliefs, tax.annualGross), color: SEG.net },
+                      { key: 'charge', value: tax.chargeable, color: SEG.perkeso },
+                    ]}
+                    total={tax.annualGross}
+                    trackColor={t.heroTrack}
+                  />
+                  <Legend
+                    segments={[
+                      { key: 'relief', label: 'Pelepasan', value: Math.min(tax.totalReliefs, tax.annualGross), color: SEG.net },
+                      { key: 'charge', label: 'Bercukai', value: tax.chargeable, color: SEG.perkeso },
+                    ]}
+                    color={t.heroText}
+                    mutedColor={t.heroMuted}
+                  />
+
+                  {num(P.pcbPaid) > 0 && tax.balance !== 0 ? (
+                    <View style={[s.heroStatus, { backgroundColor: tax.balance < 0 ? SEG.net : SEG.perkeso }]}>
+                      <Ionicons name={tax.balance < 0 ? 'arrow-down-circle' : 'alert-circle'} size={20} color={tax.balance < 0 ? '#04342C' : '#412402'} />
+                      <Text style={[s.heroStatusText, { color: tax.balance < 0 ? '#04342C' : '#412402' }]}>
+                        {tax.balance < 0 ? 'Anggaran bayaran balik' : 'Anggaran perlu bayar'}
+                      </Text>
+                      <Text style={[s.heroStatusValue, { color: tax.balance < 0 ? '#04342C' : '#412402' }]}>{rm(Math.abs(tax.balance))}</Text>
+                    </View>
+                  ) : (
+                    <View style={[s.heroStatus, { backgroundColor: t.heroTrack }]}>
+                      <Ionicons name="document-text-outline" size={18} color={t.heroMuted} />
+                      <Text style={[s.heroStatusText, { color: t.heroMuted, fontWeight: '600' }]}>
+                        Isi PCB dari Borang EA untuk lihat bayaran balik
                       </Text>
                     </View>
-                    <View style={s.chip}>
-                      <Text style={s.chipText}>Kadar efektif {tax.effectiveRate}%</Text>
+                  )}
+
+                  {(saved > 0 || Object.keys(locked).length > 0) && (
+                    <View style={s.heroFoot}>
+                      {saved > 0 && (
+                        <View style={s.heroFootItem}>
+                          <Ionicons name="sparkles" size={13} color={SEG.net} />
+                          <Text style={s.heroFootText}>Jimat {rm(saved)} dengan pelepasan</Text>
+                        </View>
+                      )}
+                      {Object.keys(locked).length > 0 && (
+                        <View style={s.heroFootItem}>
+                          <Ionicons name="receipt-outline" size={13} color={t.heroMuted} />
+                          <Text style={s.heroFootText}>Termasuk resit {receiptYear}</Text>
+                        </View>
+                      )}
                     </View>
-                    {Object.keys(locked).length > 0 && (
-                      <View style={s.chip}>
-                        <Text style={s.chipText}>Resit {receiptYear}</Text>
-                      </View>
-                    )}
-                    {saved > 0 && (
-                      <View style={[s.chip, { backgroundColor: SEG.net }]}>
-                        <Text style={[s.chipText, { color: '#04342C' }]}>Jimat {rm(saved)}</Text>
-                      </View>
-                    )}
-                    {num(P.pcbPaid) > 0 && tax.balance !== 0 && (
-                      <View style={[s.chip, { backgroundColor: tax.balance < 0 ? SEG.net : SEG.perkeso }]}>
-                        <Text style={[s.chipText, { color: tax.balance < 0 ? '#04342C' : '#412402' }]}>
-                          {tax.balance < 0 ? `Bayaran balik ${rm(-tax.balance)}` : `Perlu bayar ${rm(tax.balance)}`}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+                  )}
                 </View>
               </FadeIn>
 
               <FadeIn delay={100}>
                 <SectionHeader icon="cash-outline" title="Pendapatan" t={t} first />
+                <MoneyField label="Gaji kasar bulanan" value={P.gross} onChange={set('gross')} t={t} />
                 <MoneyField label="Bonus / pendapatan lain setahun" value={P.bonus} onChange={set('bonus')} t={t} />
                 <Segmented
                   options={[
@@ -490,7 +523,19 @@ const makeStyles = (t) =>
     profileChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 999, paddingHorizontal: 12, minHeight: 36 },
     screen: { flex: 1, backgroundColor: t.bg },
     header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
-    title: { fontSize: 24, fontWeight: '800', color: t.text, letterSpacing: 0.8 },
+    title: { fontSize: 22, fontWeight: '800', color: t.text, letterSpacing: 0.8 },
+    logo: { width: 40, height: 40, borderRadius: 12, marginRight: 12 },
+    heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    bandPill: { borderWidth: 1, borderColor: t.heroTrack, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+    bandText: { color: t.heroMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+    heroDivider: { height: 1, backgroundColor: t.heroTrack, marginVertical: 14 },
+    heroCaption: { color: t.heroMuted, fontSize: 12, fontWeight: '600', marginBottom: 2 },
+    heroStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, marginTop: 14 },
+    heroStatusText: { flex: 1, fontSize: 13, fontWeight: '700' },
+    heroStatusValue: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    heroFoot: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 },
+    heroFootItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    heroFootText: { color: t.heroMuted, fontSize: 12, fontWeight: '600' },
     subtitle: { fontSize: 12, color: t.muted, marginTop: 2 },
     subList: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: t.line, marginLeft: 4, marginBottom: 4 },
     helpBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },

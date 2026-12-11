@@ -1,6 +1,6 @@
 {
   "name": "kira-gaji-my",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "main": "index.js",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

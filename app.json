@@ -2,14 +2,14 @@
   "expo": {
     "name": "KIRA GAJI MY",
     "slug": "kira-gaji",
-    "version": "1.12.0",
+    "version": "1.12.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B3D2E",
     "android": {
       "package": "com.rickyazwan.kiragaji",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",

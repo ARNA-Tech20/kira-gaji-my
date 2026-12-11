@@ -135,7 +135,8 @@ describe('Tab Cukai', () => {
     await renderApp();
     await fireEvent.press(screen.getByText('Cukai LHDN'));
     await fireEvent.changeText(await screen.findByLabelText('PCB sudah dipotong tahun ini (Borang EA / e-Data PCB)'), '500');
-    await waitFor(() => expect(screen.getByText('Anggaran bayaran balik')).toBeTruthy());
+    // kad atas dan banner di bawah input PCB
+    await waitFor(() => expect(screen.getAllByText('Anggaran bayaran balik')).toHaveLength(2));
   });
 
   test('katalog pelepasan mengurangkan cukai', async () => {
@@ -176,7 +177,7 @@ describe('Teks yang jelas', () => {
     expect(screen.getByText(new RegExp('Tahun taksiran ' + new Date().getFullYear()))).toBeTruthy();
     await fireEvent.press(screen.getByText('Cukai LHDN'));
     const tax = annualTax({ monthlyGross: 3500 });
-    if (tax.taxPayable > 0 && tax.monthlyEstimate === 0) expect(await screen.findByText('PCB tidak dipotong (bawah RM10 sebulan)')).toBeTruthy();
+    if (tax.taxPayable > 0 && tax.monthlyEstimate === 0) expect(await screen.findByText(/PCB tidak dipotong \(bawah RM10 sebulan\)/)).toBeTruthy();
   });
 
 });
@@ -417,5 +418,18 @@ describe('Fokus cukai LHDN', () => {
       await fireEvent.press(screen.getByLabelText('Set semula'));
     });
     await waitFor(() => expect(screen.getByLabelText('Gaji kasar bulanan').props.value).toBe('3500'));
+  });
+});
+
+describe('Kad cukai', () => {
+  test('kurungan cukai dan pecahan pelepasan / bercukai dipaparkan', async () => {
+    await renderApp();
+    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '8000');
+    const tax = annualTax({ monthlyGross: 8000 });
+    await waitFor(() => expect(screen.getByText(/^Kurungan \d+%$/)).toBeTruthy());
+    expect(screen.getByText('Pelepasan')).toBeTruthy();
+    expect(screen.getByText('Bercukai')).toBeTruthy();
+    expect(screen.getByText('Pendapatan setahun ' + rm(tax.annualGross))).toBeTruthy();
+    expect(screen.getByText('Isi PCB dari Borang EA untuk lihat bayaran balik')).toBeTruthy();
   });
 });

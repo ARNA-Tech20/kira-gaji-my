@@ -17,6 +17,16 @@ export function progressiveTax(chargeable, bands = RATES.taxBands) {
   return round2(tax);
 }
 
+// Kadar kurungan (marginal) bagi pendapatan bercukai
+export function marginalRate(chargeable, bands = RATES.taxBands) {
+  let lower = 0;
+  for (const [upper, rate] of bands) {
+    if (chargeable <= upper) return chargeable > lower || lower === 0 ? rate : 0;
+    lower = upper;
+  }
+  return bands[bands.length - 1][1];
+}
+
 /**
  * Anggaran cukai tahunan pemastautin bergaji.
  * @param {object} p

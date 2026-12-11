@@ -87,3 +87,13 @@ test('Pelepasan katalog mengurangkan pendapatan bercukai', () => {
   assert.ok(b.taxPayable < a.taxPayable);
 });
 
+
+test('Kadar kurungan (marginal) ikut jalur', async () => {
+  const { marginalRate } = await import('../src/calc/tax.js');
+  assert.equal(marginalRate(0), 0);
+  assert.equal(marginalRate(5000), 0);
+  assert.equal(marginalRate(5001), 0.01);
+  assert.equal(marginalRate(42000), 0.06);
+  assert.equal(marginalRate(100000), 0.19);
+  assert.equal(marginalRate(3000000), 0.3);
+});
