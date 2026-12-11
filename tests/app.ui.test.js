@@ -199,7 +199,8 @@ describe('Tab Resit', () => {
   test('folder ikut kategori dipaparkan', async () => {
     await renderApp();
     await fireEvent.press(screen.getByText('Resit'));
-    expect(await screen.findByText('Resit tahun ' + new Date().getFullYear())).toBeTruthy();
+    expect(await screen.findByText('Jumlah resit')).toBeTruthy();
+    expect(screen.getByText('Snap resit pertama anda di bawah')).toBeTruthy();
     // keadaan kosong: panduan ringkas, senarai penuh dilipat
     expect(screen.getByText('Belum ada resit untuk ' + new Date().getFullYear())).toBeTruthy();
     expect(screen.getByText('PDF boleh dijana selepas ada sekurang-kurangnya satu resit.')).toBeTruthy();
@@ -227,7 +228,8 @@ describe('Tab Resit', () => {
 
     expect(FileSystem.copyAsync).toHaveBeenCalledWith({ from: 'file:///tmp/small.jpg', to: expect.stringMatching(/^file:\/\/\/doc\/resit\/lifestyle\/.+\.jpg$/) });
     expect(await screen.findByLabelText('Folder Gaya hidup, 1 resit, RM 3,000.00')).toBeTruthy();
-    expect(screen.getByText(/dikira automatik dalam tab Cukai/)).toBeTruthy();
+    expect(screen.getByText('Dikira automatik dalam tab Cukai LHDN')).toBeTruthy();
+    expect(screen.getByText('Ikut kumpulan')).toBeTruthy();
     expect(screen.getByText('Melebihi had RM 2,500.00')).toBeTruthy();
     const stored = JSON.parse(await AsyncStorage.getItem('kiragaji.receipts.v1'));
     expect(stored).toHaveLength(1);
@@ -361,7 +363,7 @@ describe('Langganan', () => {
       await fireEvent.press(screen.getByLabelText('Profil Saya'));
     });
     await fireEvent.press(screen.getByText('Resit'));
-    expect(await screen.findByText('3 resit')).toBeTruthy();
+    expect(await screen.findByText(/· 3 resit$/)).toBeTruthy();
     const saved = JSON.parse(await AsyncStorage.getItem('kiragaji.profiles.v1'));
     expect(saved.list.map((p) => p.id)).toEqual(['p1', 'p2']);
   });
@@ -431,5 +433,18 @@ describe('Kad cukai', () => {
     expect(screen.getByText('Bercukai')).toBeTruthy();
     expect(screen.getByText('Pendapatan setahun ' + rm(tax.annualGross))).toBeTruthy();
     expect(screen.getByText('Isi PCB dari Borang EA untuk lihat bayaran balik')).toBeTruthy();
+  });
+});
+
+describe('Kad resit', () => {
+  test('folder menunjukkan had digunakan dan baki had', async () => {
+    const Y = new Date().getFullYear();
+    await AsyncStorage.setItem('kiragaji.receipts.v1', JSON.stringify([{ id: 'x', category: 'sports', date: `${Y}-02-02`, amount: 300, note: '', uri: null, createdAt: 1 }]));
+    await renderApp();
+    await fireEvent.press(screen.getByText('Resit'));
+    await fireEvent.press(await screen.findByLabelText('Folder Sukan, 1 resit, RM 300.00'));
+    expect(await screen.findByText('Had pelepasan digunakan')).toBeTruthy();
+    expect(screen.getByText('Baki had')).toBeTruthy();
+    expect(screen.getByText('RM 700.00')).toBeTruthy();
   });
 });

@@ -10,9 +10,22 @@ import { exportReceiptsPdf } from '../pdf/receiptsPdf';
 import { exportReceiptsXlsx } from '../export/exportXlsx';
 import { canAddReceipt, limitsFor, pdfAccess, receiptsLeft } from '../billing/plans';
 import { disableReminder, enableReminder, reminderEnabled } from '../reminders';
-import { MoneyField, Segmented, SectionHeader, ToggleRow } from './components';
+import { MoneyField, Segmented, SectionHeader, ToggleRow, BreakdownBar, Legend } from './components';
 import { AnimatedNumber, FadeIn, PressableScale } from './motion';
 import { rm } from './theme';
+
+// Warna setiap kumpulan pelepasan (untuk bar dan ikon folder)
+const GROUP_COLOR = {
+  keluarga: '#4C9AFF',
+  perubatan: '#F0705A',
+  gayahidup: '#2BB673',
+  pendidikan: '#9B8CFF',
+  insurans: '#F2A93B',
+  oku: '#3EC6D3',
+  rumah: '#C98B5E',
+  zakat: '#7BD389',
+};
+const groupColor = (g) => GROUP_COLOR[g] || '#9FD4BE';
 
 const iconFor = (c) => (c.key === 'life' ? 'heart-outline' : groupOf(c.group)?.icon || 'folder-outline');
 
@@ -105,6 +118,17 @@ export default function ReceiptsTab({
   // 3 kategori terakhir digunakan, untuk borang
   const recent = useMemo(() => [...new Set(sortReceipts(receipts).map((r) => r.category))].slice(0, 3), [receipts]);
 
+  const reliefClaim = sum.used.filter((r) => r.max != null).reduce((a, r) => a + r.claim, 0);
+  const zakatRebate = sum.used.filter((r) => r.max == null).reduce((a, r) => a + r.claim, 0);
+  const groupSegs = RECEIPT_GROUPS.map((g) => ({
+    key: g.key,
+    label: g.label,
+    value: sum.used.filter((r) => r.group === g.key).reduce((a, r) => a + r.total, 0),
+    color: groupColor(g.key),
+  }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value);
+
   const tile = (c) => {
     const r = sum.rows.find((x) => x.key === c.key);
     const pct = c.max ? Math.min(1, r.total / c.max) : 1;
@@ -117,7 +141,9 @@ export default function ReceiptsTab({
         accessibilityLabel={`Folder ${c.label}, ${r.count} resit, ${rm(r.total)}`}
       >
         <View style={s.tileTop}>
-          <Ionicons name={iconFor(c)} size={20} color={t.accent} />
+          <View style={[s.tileIcon, { backgroundColor: groupColor(c.group) + '26' }]}>
+            <Ionicons name={iconFor(c)} size={18} color={groupColor(c.group)} />
+          </View>
           <View style={s.count}>
             <Text style={s.countText}>{r.count}</Text>
           </View>
@@ -127,7 +153,7 @@ export default function ReceiptsTab({
         </Text>
         <Text style={s.tileSum}>{rm(r.total)}</Text>
         <View style={[s.track, { backgroundColor: t.line }]}>
-          <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: r.over ? t.warnFg : t.accent }]} />
+          <View style={[s.fill, { width: `${pct * 100}%`, backgroundColor: r.over ? t.warnFg : groupColor(c.group) }]} />
         </View>
         <Text style={[s.tileCap, r.over && { color: t.warnFg, fontWeight: '700' }]}>
           {c.max ? (r.over ? `Melebihi had ${rm(c.max)}` : `Had ${rm(c.max)}`) : 'Rebat cukai'}
@@ -140,19 +166,70 @@ export default function ReceiptsTab({
     <>
       <FadeIn delay={60}>
         <View style={heroStyle.hero}>
-          <Text style={heroStyle.heroLabel}>{cat ? cat.label : `Resit tahun ${year}`}</Text>
-          <AnimatedNumber value={cat ? row.total : sum.total} format={rm} style={heroStyle.heroValue} />
-          <View style={heroStyle.heroChips}>
-            <View style={heroStyle.chip}>
-              <Text style={heroStyle.chipText}>{cat ? row.count : sum.count} resit</Text>
-            </View>
-            <View style={heroStyle.chip}>
-              <Text style={heroStyle.chipText}>
-                {cat && cat.max == null ? 'Rebat' : 'Dituntut'} {rm(cat ? row.claim : sum.claim)}
-                {cat && cat.max != null ? ` / had ${rm(cat.max)}` : ''}
+          <View style={heroStyle.heroTop}>
+            <Text style={heroStyle.heroLabel} numberOfLines={1}>
+              {cat ? cat.label : 'Jumlah resit'}
+            </Text>
+            <View style={heroStyle.bandPill}>
+              <Text style={heroStyle.bandText}>
+                TT {year} · {cat ? row.count : sum.count} resit
               </Text>
             </View>
           </View>
+          <AnimatedNumber value={cat ? row.total : sum.total} format={rm} style={heroStyle.heroValue} />
+          <Text style={heroStyle.heroSub}>
+            {cat
+              ? cat.max == null
+                ? `Rebat cukai ${rm(row.claim)}`
+                : `Dituntut ${rm(row.claim)} daripada had ${rm(cat.max)}`
+              : `Pelepasan dituntut ${rm(reliefClaim)}${zakatRebate > 0 ? `\nRebat zakat ${rm(zakatRebate)}` : ''}`}
+          </Text>
+
+          {cat
+            ? cat.max != null && (
+                <>
+                  <View style={heroStyle.heroDivider} />
+                  <Text style={heroStyle.heroCaption}>Had pelepasan digunakan</Text>
+                  <BreakdownBar
+                    segments={[{ key: 'used', value: Math.min(row.total, cat.max), color: row.over ? '#F2A93B' : groupColor(cat.group) }]}
+                    total={cat.max}
+                    trackColor={t.heroTrack}
+                  />
+                </>
+              )
+            : sum.count > 0 && (
+                <>
+                  <View style={heroStyle.heroDivider} />
+                  <Text style={heroStyle.heroCaption}>Ikut kumpulan</Text>
+                  <BreakdownBar segments={groupSegs} total={sum.total} trackColor={t.heroTrack} />
+                  <Legend segments={groupSegs.slice(0, 4)} color={t.heroText} mutedColor={t.heroMuted} />
+                </>
+              )}
+
+          {cat && row.over ? (
+            <View style={[heroStyle.heroStatus, { backgroundColor: '#F2A93B' }]}>
+              <Ionicons name="alert-circle" size={18} color="#412402" />
+              <Text style={[heroStyle.heroStatusText, { color: '#412402' }]}>Melebihi had. Hanya {rm(row.claim)} dikira.</Text>
+            </View>
+          ) : cat && cat.max != null ? (
+            <View style={[heroStyle.heroStatus, { backgroundColor: t.heroTrack }]}>
+              <Ionicons name="flag-outline" size={16} color={t.heroMuted} />
+              <Text style={[heroStyle.heroStatusText, { color: t.heroMuted, fontWeight: '600' }]}>Baki had</Text>
+              <Text style={[heroStyle.heroStatusValue, { color: t.heroText, fontSize: 14 }]}>{rm(Math.max(0, cat.max - row.total))}</Text>
+            </View>
+          ) : sum.count > 0 ? (
+            <View style={[heroStyle.heroStatus, { backgroundColor: t.heroTrack }]}>
+              <Ionicons name="sync" size={16} color={t.heroMuted} />
+              <Text style={[heroStyle.heroStatusText, { color: t.heroMuted, fontWeight: '600' }]}>
+                Dikira automatik dalam tab Cukai LHDN
+              </Text>
+            </View>
+          ) : (
+            <View style={[heroStyle.heroStatus, { backgroundColor: t.heroTrack }]}>
+              <Ionicons name="camera-outline" size={16} color={t.heroMuted} />
+              <Text style={[heroStyle.heroStatusText, { color: t.heroMuted, fontWeight: '600' }]}>Snap resit pertama anda di bawah</Text>
+            </View>
+          )}
         </View>
       </FadeIn>
 
@@ -182,22 +259,19 @@ export default function ReceiptsTab({
         </View>
         {pdfDisabled && !busy && <Text style={s.hint}>PDF boleh dijana selepas ada sekurang-kurangnya satu resit.</Text>}
         {left !== Infinity && (
-          <Text style={[s.hint, left === 0 && { color: t.warnFg, fontWeight: '700' }]}>
-            {left === 0 ? 'Had 10 resit percuma tahun ini sudah penuh.' : `${sum.count}/10 resit percuma digunakan tahun ini.`}
-          </Text>
+          <View style={s.meter}>
+            <View style={[s.meterTrack, { backgroundColor: t.line }]}>
+              <View style={[s.meterFill, { width: `${Math.min(1, sum.count / 10) * 100}%`, backgroundColor: left === 0 ? t.warnFg : t.accent }]} />
+            </View>
+            <Text style={[s.hint, { marginTop: 0 }, left === 0 && { color: t.warnFg, fontWeight: '700' }]}>
+              {left === 0 ? 'Had 10 resit percuma tahun ini sudah penuh.' : `${sum.count}/10 resit percuma digunakan tahun ini.`}
+            </Text>
+          </View>
         )}
       </FadeIn>
 
       {!folder && (
         <FadeIn delay={140}>
-          {sum.count > 0 && (
-            <View style={[s.info, { backgroundColor: t.goodBg }]}>
-              <Ionicons name="sync-outline" size={16} color={t.goodFg} />
-              <Text style={[s.infoText, { color: t.goodFg }]}>
-                {sum.count} resit tahun {year} dikira automatik dalam tab Cukai.
-              </Text>
-            </View>
-          )}
           {sum.count === 0 && (
             <View style={s.emptyCard}>
               <View style={s.emptyIcon}>
@@ -207,7 +281,7 @@ export default function ReceiptsTab({
               {[
                 ['camera-outline', 'Snap resit atau pilih dari galeri'],
                 ['folder-open-outline', 'Pilih kategori, contohnya Perubatan atau Gaya hidup'],
-                ['calculator-outline', 'Jumlahnya terus masuk kiraan di tab Cukai'],
+                ['calculator-outline', 'Jumlahnya terus masuk kiraan di tab Cukai LHDN'],
               ].map(([icon, text], i) => (
                 <View key={icon} style={s.step}>
                   <Text style={s.stepNo}>{i + 1}</Text>
@@ -219,7 +293,7 @@ export default function ReceiptsTab({
           )}
           {sum.count > 0 && (
             <>
-              <SectionHeader icon="folder-outline" title="Folder anda" t={t} first />
+              <SectionHeader icon="folder-outline" title="Folder anda" t={t} />
               <View style={s.grid}>{sum.used.map((r) => tile(categoryOf(r.key)))}</View>
             </>
           )}
@@ -316,12 +390,6 @@ export default function ReceiptsTab({
             <Ionicons name="chevron-back" size={18} color={t.accent} />
             <Text style={{ color: t.accent, fontWeight: '700' }}>Semua folder</Text>
           </Pressable>
-          {row.over && (
-            <View style={[s.info, { backgroundColor: t.warnBg }]}>
-              <Ionicons name="alert-circle-outline" size={16} color={t.warnFg} />
-              <Text style={[s.infoText, { color: t.warnFg }]}>Melebihi had. Hanya {rm(row.claim)} dikira dalam cukai.</Text>
-            </View>
-          )}
           {inFolder.length === 0 && (
             <View style={s.empty}>
               <Ionicons name="folder-open-outline" size={36} color={t.muted} />
@@ -565,7 +633,11 @@ const styles = (t) =>
     grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
     tileWrap: { width: '50%', padding: 5 },
     tile: { backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 16, padding: 12, minHeight: 132 },
-    tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+    tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    tileIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    meter: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+    meterTrack: { width: 72, height: 6, borderRadius: 3, overflow: 'hidden' },
+    meterFill: { height: 6, borderRadius: 3 },
     count: { backgroundColor: t.accent, borderRadius: 999, minWidth: 22, height: 22, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
     countText: { color: t.accentText, fontSize: 12, fontWeight: '800' },
     tileLabel: { color: t.text, fontSize: 13, fontWeight: '700', minHeight: 34, marginTop: 2 },

@@ -553,7 +553,7 @@ const makeStyles = (t) =>
     },
     heroLabel: { color: t.heroMuted, fontSize: 13, fontWeight: '600' },
     heroValue: { color: t.heroText, fontSize: 38, fontWeight: '800', marginTop: 4, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-    heroSub: { color: t.heroMuted, fontSize: 13, marginTop: 4 },
+    heroSub: { color: t.heroMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
     heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
     chip: { backgroundColor: t.heroTrack, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
     chipText: { color: t.heroText, fontSize: 12, fontWeight: '600' },
