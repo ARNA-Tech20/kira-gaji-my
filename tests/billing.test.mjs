@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { canAddReceipt, receiptsLeft, pdfAccess, tierFromPurchases, pickOffer, hasFreeTrial, recurringPrice, introPrice, atLeast, LIMITS } from '../src/billing/plans.js';
+import { canAddReceipt, receiptsLeft, pdfAccess, tierFromPurchases, pickOffer, hasFreeTrial, recurringPrice, introPrice, atLeast, LIMITS, reviewCodeOk } from '../src/billing/plans.js';
 import { buildReceiptsXlsx, toBase64 } from '../src/export/xlsx.js';
 
 test('had resit ikut tier', () => {
@@ -68,4 +68,13 @@ test('Excel: fail xlsx sah dengan dua helaian dan data resit', () => {
   assert.ok(s2.includes(`<v>${46054}</v>`)); // 1 Feb 2026 sebagai nombor siri Excel
   assert.equal(toBase64(Uint8Array.from([80, 75, 3])), 'UEsD');
   assert.equal(toBase64(Uint8Array.from([1])), 'AQ==');
+});
+
+test('kod akses pengulas: terima kod sah, tolak yang salah', () => {
+  assert.equal(reviewCodeOk('B67M-UVZR-4PJK-FD'), true);
+  assert.equal(reviewCodeOk(' b67muvzr4pjkfd '), true);
+  assert.equal(reviewCodeOk('B67MUVZR4PJKFE'), false);
+  assert.equal(reviewCodeOk(''), false);
+  assert.equal(reviewCodeOk(undefined), false);
+  assert.equal(reviewCodeOk('PRO'), false);
 });

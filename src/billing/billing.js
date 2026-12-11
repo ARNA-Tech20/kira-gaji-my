@@ -2,7 +2,7 @@
 // jadi ia dimuat secara lembut: dalam Expo Go, web atau ujian, app kekal pada tier Percuma.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { PRODUCTS, tierFromPurchases } from './plans';
+import { PRODUCTS, reviewCodeOk, tierFromPurchases, tierRank } from './plans';
 
 let IAP = null;
 try {
@@ -30,11 +30,34 @@ async function connect() {
   return connected;
 }
 
+const REVIEW_KEY = 'kiragaji.review.v1';
+
+// Pengulas Google Play yang menebus kod akses mendapat Pro dalam telefon ini sahaja
+async function reviewTier() {
+  try {
+    return (await AsyncStorage.getItem(REVIEW_KEY)) === '1' ? 'pro' : 'free';
+  } catch {
+    return 'free';
+  }
+}
+
+const higher = (a, b) => (tierRank(a) >= tierRank(b) ? a : b);
+
+export async function redeemReviewCode(code) {
+  if (!reviewCodeOk(code)) return false;
+  try {
+    await AsyncStorage.setItem(REVIEW_KEY, '1');
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export async function cachedTier() {
   try {
     const raw = await AsyncStorage.getItem(CACHE_KEY);
     const v = raw ? JSON.parse(raw) : null;
-    return v?.tier || 'free';
+    return higher(v?.tier || 'free', await reviewTier());
   } catch {
     return 'free';
   }
@@ -68,7 +91,7 @@ export async function refreshTier() {
     for (const p of mine) await acknowledge(p);
     const tier = tierFromPurchases(mine);
     await saveTier(tier);
-    return tier;
+    return higher(tier, await reviewTier());
   } catch {
     return cachedTier();
   }

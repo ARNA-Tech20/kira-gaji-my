@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, ScrollView, ActivityIndicator, Linking, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BASE_PLANS, FALLBACK_PRICES, FEATURES, PRODUCTS, TIER_LABEL, hasFreeTrial, introPrice, pickOffer, recurringPrice, tierRank } from '../billing/plans';
-import { billingAvailable, currentSubscription, manageSubscriptions, refreshTier, subscribe } from '../billing/billing';
+import { billingAvailable, currentSubscription, manageSubscriptions, redeemReviewCode, refreshTier, subscribe } from '../billing/billing';
 import { PressableScale } from './motion';
 
 const REASONS = {
@@ -26,7 +26,26 @@ export default function Paywall({ visible, reason, tier, products = {}, onClose,
   const [period, setPeriod] = useState('yearly');
   const [plan, setPlan] = useState('pro');
   const [busy, setBusy] = useState(null); // 'buy' | 'restore' | 'ad'
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [code, setCode] = useState('');
   const s = styles(t);
+
+  const redeem = async () => {
+    setBusy('code');
+    try {
+      if (await redeemReviewCode(code)) {
+        onTier(await refreshTier());
+        flash('Kod diterima. Semua ciri Pro dibuka pada peranti ini');
+        setCode('');
+        setCodeOpen(false);
+        onClose();
+      } else {
+        flash('Kod tidak sah');
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const offerFor = (p) => pickOffer(products[p], BASE_PLANS[period]);
   const priceFor = (p) => recurringPrice(offerFor(p), FALLBACK_PRICES[p][period]);
@@ -207,6 +226,26 @@ export default function Paywall({ visible, reason, tier, products = {}, onClose,
                 <Text style={s.linkText}>Urus langganan</Text>
               </Pressable>
             </View>
+            <Pressable onPress={() => setCodeOpen((v) => !v)} accessibilityRole="button" style={s.link}>
+              <Text style={[s.linkText, { textAlign: 'center' }]}>Ada kod akses pengulas?</Text>
+            </Pressable>
+            {codeOpen && (
+              <View style={s.codeRow}>
+                <TextInput
+                  value={code}
+                  onChangeText={setCode}
+                  placeholder="Masukkan kod"
+                  placeholderTextColor={t.muted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  accessibilityLabel="Kod akses pengulas"
+                  style={s.codeInput}
+                />
+                <Pressable onPress={redeem} disabled={!!busy || !code.trim()} accessibilityRole="button" style={s.codeBtn}>
+                  {busy === 'code' ? <ActivityIndicator color={t.accentText} size="small" /> : <Text style={s.ctaText}>Guna</Text>}
+                </Pressable>
+              </View>
+            )}
             <Text style={s.fine}>
               Langganan diperbaharui secara automatik pada harga di atas sehingga dibatalkan. Batal bila-bila masa di Google Play ›
               Pembayaran & langganan; akses kekal hingga akhir tempoh yang sudah dibayar. Bayaran dikendalikan oleh Google Play.{' '}
@@ -253,5 +292,8 @@ const styles = (t) =>
     links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 12 },
     link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
     linkText: { color: t.accent, fontWeight: '700', fontSize: 13 },
+    codeRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 },
+    codeInput: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, color: t.text, paddingHorizontal: 12, fontSize: 15 },
+    codeBtn: { height: 48, minWidth: 72, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
     fine: { color: t.muted, fontSize: 11.5, lineHeight: 17, textAlign: 'center', marginTop: 8 },
   });

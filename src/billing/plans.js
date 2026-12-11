@@ -40,6 +40,31 @@ export const tierRank = (t) => Math.max(0, TIERS.indexOf(t));
 export const atLeast = (tier, needed) => tierRank(tier) >= tierRank(needed);
 export const limitsFor = (tier) => LIMITS[tier] || LIMITS.free;
 
+// Kod akses pengulas Google Play. Hanya cincangan disimpan di sini, bukan kod itu sendiri.
+// Kod membuka tier Pro dalam telefon yang menebusnya supaya pengulas dapat menguji semua ciri.
+const REVIEW_HASH = '1lix1acifq';
+
+function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+export function reviewCodeOk(input) {
+  const code = String(input || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 8) return false;
+  return cyrb53(`kiracukai-review:${code}`).toString(36) === REVIEW_HASH;
+}
+
 // Tier aktif daripada senarai pembelian Google Play
 export function tierFromPurchases(purchases = []) {
   const ids = purchases.filter((p) => p && p.purchaseState !== 'pending').map((p) => p.productId || p.id);
