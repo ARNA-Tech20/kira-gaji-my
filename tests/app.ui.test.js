@@ -125,7 +125,7 @@ describe('Splash screen', () => {
     await render(<App />);
     await screen.findByText('Cukai setahun anggaran');
     await waitFor(() => expect(SplashScreen.hideAsync).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByLabelText('KIRA GAJI sedang dibuka')).toBeNull(), { timeout: 2000 });
+    await waitFor(() => expect(screen.queryByLabelText('KIRA CUKAI sedang dibuka')).toBeNull(), { timeout: 2000 });
   });
 });
 
@@ -350,7 +350,7 @@ describe('Langganan', () => {
     await act(async () => {
       await fireEvent.press(screen.getByLabelText('Langgan Plus'));
     });
-    expect(billing.subscribe).toHaveBeenCalledWith('kiragaji_plus', null, null);
+    expect(billing.subscribe).toHaveBeenCalledWith('kiracukai_plus', null, null);
   });
 
   test('Plus: tiada iklan dan tiada had resit', async () => {

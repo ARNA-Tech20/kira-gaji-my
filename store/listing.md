@@ -1,4 +1,4 @@
-# Listing Google Play: KIRA GAJI (Cukai LHDN)
+# Listing Google Play: KIRA CUKAI
 
 ## Aset grafik
 
@@ -14,13 +14,13 @@
 
 ## Teks
 
-**Nama app (maks 30):** KIRA GAJI: Cukai LHDN & Resit
+**Nama app (maks 30):** KIRA CUKAI: LHDN & Resit
 
 **Keterangan pendek (maks 80):** Kira cukai LHDN, pelepasan & bayaran balik. Simpan resit, jana PDF e-Filing.
 
 **Keterangan penuh:**
 
-Musim e-Filing, berapa sebenarnya cukai anda? Dapat bayaran balik atau perlu bayar lagi? KIRA GAJI kira cukai pendapatan individu ikut jadual LHDN, lengkap dengan pelepasan dan PCB yang sudah dipotong.
+Musim e-Filing, berapa sebenarnya cukai anda? Dapat bayaran balik atau perlu bayar lagi? KIRA CUKAI kira cukai pendapatan individu ikut jadual LHDN, lengkap dengan pelepasan dan PCB yang sudah dipotong.
 
 Tak payah cari resit dalam galeri dan WhatsApp lagi. Snap resit, pilih kategori pelepasan, dan jumlahnya terus masuk kiraan cukai.
 
@@ -54,7 +54,7 @@ DIREKA UNTUK ANDA
 • Panduan "?" di setiap tab
 
 PENAFIAN
-KIRA GAJI ialah aplikasi bebas dan tidak berkaitan dengan LHDN. Semua angka ialah anggaran untuk rujukan peribadi; jumlah muktamad ialah yang dikira dalam e-Filing (MyTax).
+KIRA CUKAI ialah aplikasi bebas dan tidak berkaitan dengan LHDN. Semua angka ialah anggaran untuk rujukan peribadi; jumlah muktamad ialah yang dikira dalam e-Filing (MyTax).
 
 ## Tetapan Play Console
 

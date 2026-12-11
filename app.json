@@ -1,15 +1,16 @@
 {
   "expo": {
-    "name": "KIRA GAJI MY",
-    "slug": "kira-gaji",
-    "version": "1.12.3",
+    "name": "KIRA CUKAI",
+    "slug": "kira-cukai",
+    "owner": "rickyazwan",
+    "version": "1.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B3D2E",
     "android": {
-      "package": "com.rickyazwan.kiragaji",
-      "versionCode": 9,
+      "package": "com.rickyazwan.kiracukai",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
@@ -54,8 +55,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "KIRA GAJI perlukan akses gambar untuk melampirkan resit. Gambar disimpan dalam telefon anda sahaja.",
-          "cameraPermission": "KIRA GAJI perlukan kamera untuk mengambil gambar resit. Gambar disimpan dalam telefon anda sahaja.",
+          "photosPermission": "KIRA CUKAI perlukan akses gambar untuk melampirkan resit. Gambar disimpan dalam telefon anda sahaja.",
+          "cameraPermission": "KIRA CUKAI perlukan kamera untuk mengambil gambar resit. Gambar disimpan dalam telefon anda sahaja.",
           "microphonePermission": false
         }
       ],

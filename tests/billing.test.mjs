@@ -23,9 +23,9 @@ test('PDF percuma perlu iklan sekali setahun', () => {
 
 test('tier daripada pembelian Google Play', () => {
   assert.equal(tierFromPurchases([]), 'free');
-  assert.equal(tierFromPurchases([{ productId: 'kiragaji_plus', purchaseState: 'purchased' }]), 'plus');
-  assert.equal(tierFromPurchases([{ productId: 'kiragaji_plus' }, { productId: 'kiragaji_pro' }]), 'pro');
-  assert.equal(tierFromPurchases([{ productId: 'kiragaji_pro', purchaseState: 'pending' }]), 'free');
+  assert.equal(tierFromPurchases([{ productId: 'kiracukai_plus', purchaseState: 'purchased' }]), 'plus');
+  assert.equal(tierFromPurchases([{ productId: 'kiracukai_plus' }, { productId: 'kiracukai_pro' }]), 'pro');
+  assert.equal(tierFromPurchases([{ productId: 'kiracukai_pro', purchaseState: 'pending' }]), 'free');
   assert.equal(tierFromPurchases([{ productId: 'lain' }]), 'free');
 });
 

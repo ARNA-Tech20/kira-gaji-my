@@ -48,7 +48,7 @@ jobs:
         id: apk
         run: |
           VER=$(node -p "require('./app.json').expo.version")
-          OUT="KIRA-GAJI-${VER}-${GITHUB_SHA::7}.apk"
+          OUT="KIRA-CUKAI-${VER}-${GITHUB_SHA::7}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
           echo "ver=$VER" >> "$GITHUB_OUTPUT"

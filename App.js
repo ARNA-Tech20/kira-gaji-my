@@ -221,7 +221,7 @@ function Main({ onReady }) {
       <View style={s.header}>
         <Image source={require('./assets/icon.png')} style={s.logo} accessibilityIgnoresInvertColors />
         <View style={{ flex: 1 }}>
-          <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>KIRA GAJI</Text>
+          <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>KIRA CUKAI</Text>
           <Text style={s.subtitle} numberOfLines={1}>
             Tahun taksiran {receiptYear}
           </Text>

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pasang APK, buka app, tunggu, dan simpan bukti. Tidak gagal awal supaya logcat sentiasa disimpan.
 set -u
-PKG=com.rickyazwan.kiragaji
+PKG=com.rickyazwan.kiracukai
 APK=android/app/build/outputs/apk/release/app-release.apk
 
 adb install -r "$APK" > smoke-install.txt 2>&1

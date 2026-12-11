@@ -35,7 +35,7 @@ export default function AnimatedSplash({ ready, onDone }) {
     <Animated.View
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, st.wrap, { opacity: fade }]}
-      accessibilityLabel="KIRA GAJI sedang dibuka"
+      accessibilityLabel="KIRA CUKAI sedang dibuka"
     >
       <Animated.Image
         source={require('../../assets/splash-icon.png')}
@@ -51,8 +51,8 @@ export default function AnimatedSplash({ ready, onDone }) {
           transform: [{ translateY: name.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
         }}
       >
-        <Text style={st.name}>KIRA GAJI</Text>
-        <Text style={st.tag}>CUKAI LHDN · PELEPASAN · RESIT</Text>
+        <Text style={st.name}>KIRA CUKAI</Text>
+        <Text style={st.tag}>LHDN · PELEPASAN · RESIT</Text>
       </Animated.View>
     </Animated.View>
   );

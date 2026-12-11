@@ -8,7 +8,7 @@ try {
   Ads = null;
 }
 
-// ID unit rewarded AdMob (kiragaji_pdf).
+// ID unit rewarded AdMob (kiracukai_pdf).
 const PROD_REWARDED_ID = 'ca-app-pub-0588853907996342/1135595956';
 
 // Pulangkan 'earned' | 'closed' | 'unavailable'

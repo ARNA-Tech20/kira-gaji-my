@@ -1,8 +1,8 @@
 // Pelan langganan dan had setiap tier. Fungsi tulen supaya boleh diuji dengan node.
 
 export const PRODUCTS = {
-  plus: 'kiragaji_plus',
-  pro: 'kiragaji_pro',
+  plus: 'kiracukai_plus',
+  pro: 'kiracukai_pro',
 };
 
 // ID base plan dalam Play Console (sama untuk kedua-dua produk)

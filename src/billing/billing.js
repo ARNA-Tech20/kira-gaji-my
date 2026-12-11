@@ -12,7 +12,7 @@ try {
 }
 
 const CACHE_KEY = 'kiragaji.tier.v1';
-const PACKAGE = 'com.rickyazwan.kiragaji';
+const PACKAGE = 'com.rickyazwan.kiracukai';
 const SKUS = [PRODUCTS.plus, PRODUCTS.pro];
 
 let connected = false;

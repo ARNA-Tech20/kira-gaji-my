@@ -1,17 +1,28 @@
-# Keluaran automatik: tolak tag v1.9.0 (contoh) untuk bina AAB dan hantar ke Play Console
+# Bina AAB bertandatangan untuk Google Play dengan EAS.
 # Rahsia diperlukan: EXPO_TOKEN (expo.dev → Account settings → Access tokens)
-# Kunci akaun perkhidmatan Google dimuat naik sekali ke EAS: eas credentials → Android → Google Service Account
+# Cara guna: Actions → Release → Run workflow, atau tolak tag v1.13.0 (contoh).
+# AAB terakhir diterbitkan di Releases, tag "aab-terkini", untuk dimuat naik ke Play Console.
+# Hantar automatik ke Play (submit=true) hanya selepas AAB pertama dimuat naik secara manual
+# dan kunci akaun perkhidmatan Google sudah dipasang di EAS.
 name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      submit:
+        description: 'Hantar terus ke Play Console (trek ujian tertutup, draf)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,9 +41,33 @@ jobs:
           TAG="${GITHUB_REF_NAME#v}"
           APP=$(node -p "require('./app.json').expo.version")
           if [ "$TAG" != "$APP" ]; then echo "Tag v$TAG tidak sama dengan app.json $APP"; exit 1; fi
+      - name: Pastikan EXPO_TOKEN ada
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::error::Tambah rahsia EXPO_TOKEN dalam Settings → Secrets and variables → Actions"; exit 1; fi
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - name: Bina AAB dan hantar ke Play Console (draf)
-        run: eas build --platform android --profile production --non-interactive --no-wait --auto-submit
+      - name: Pautkan projek EAS
+        run: eas init --non-interactive --force
+      - name: Bina AAB
+        run: |
+          SUBMIT=""
+          if [ "${{ inputs.submit }}" = "true" ]; then SUBMIT="--auto-submit"; fi
+          eas build --platform android --profile production --non-interactive --wait --json $SUBMIT > build.json
+          cat build.json
+      - name: Terbitkan AAB ke Releases (aab-terkini)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          URL=$(node -p "JSON.parse(require('fs').readFileSync('build.json','utf8'))[0].artifacts.buildUrl")
+          VER=$(node -p "require('./app.json').expo.version")
+          CODE=$(node -p "JSON.parse(require('fs').readFileSync('build.json','utf8'))[0].appBuildVersion")
+          OUT="KIRA-CUKAI-${VER}-${CODE}.aab"
+          curl -fsSL "$URL" -o "$OUT"
+          gh release view aab-terkini >/dev/null 2>&1 || gh release create aab-terkini --title "AAB terkini (Google Play)" --notes "AAB bertandatangan untuk dimuat naik ke Play Console." --prerelease
+          for a in $(gh release view aab-terkini --json assets --jq '.assets[].name'); do gh release delete-asset aab-terkini "$a" -y; done
+          gh release upload aab-terkini "$OUT"
+          echo "AAB: $OUT (versionCode $CODE)" >> "$GITHUB_STEP_SUMMARY"

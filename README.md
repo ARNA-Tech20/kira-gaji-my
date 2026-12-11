@@ -1,4 +1,4 @@
-# Kira Gaji MY
+# KIRA CUKAI
 
 Kalkulator cukai pendapatan individu LHDN (pelepasan, PCB, bayaran balik) dan penyimpan resit cukai untuk pembayar cukai Malaysia. Offline, tanpa daftar akaun, BM.
 
@@ -76,7 +76,7 @@ node --test tests/calc.test.mjs
 
 ## 6. Draf listing Play Store (ASO)
 
-- **Tajuk (30 aksara):** `Kira Gaji: KWSP PCB Zakat MY`
+- **Tajuk (30 aksara):** `KIRA CUKAI: LHDN & Resit`
 - **Teks listing terkini:** lihat `store/listing.md`.
 - **Penafian dalam keterangan:** "Aplikasi bebas. Tidak berkaitan dengan LHDN, KWSP atau PERKESO. Anggaran sahaja."
 
@@ -152,10 +152,10 @@ Semua bayaran melalui Google Play Billing (`react-native-iap`). Tiada pelayan: s
 
 | Produk | Base plan | Tempoh | Harga | Tawaran (pilihan) |
 |---|---|---|---|---|
-| `kiragaji_plus` | `tahunan` | 1 tahun | RM19.90 | `percubaan`: 7 hari percuma, pelanggan baharu |
-| `kiragaji_plus` | `bulanan` | 1 bulan | RM2.90 | - |
-| `kiragaji_pro` | `tahunan` | 1 tahun | RM39.90 | `pelancaran`: 7 hari percuma, kemudian RM29.90 tahun pertama |
-| `kiragaji_pro` | `bulanan` | 1 bulan | RM4.90 | - |
+| `kiracukai_plus` | `tahunan` | 1 tahun | RM19.90 | `percubaan`: 7 hari percuma, pelanggan baharu |
+| `kiracukai_plus` | `bulanan` | 1 bulan | RM2.90 | - |
+| `kiracukai_pro` | `tahunan` | 1 tahun | RM39.90 | `pelancaran`: 7 hari percuma, kemudian RM29.90 tahun pertama |
+| `kiracukai_pro` | `bulanan` | 1 bulan | RM4.90 | - |
 
 Nama produk dan base plan mesti sama dengan `src/billing/plans.js`. Untuk menguji pembelian: muat naik AAB ke trek ujian tertutup, tambah e-mel anda di Settings → License testing, kemudian pasang app dari pautan ujian Play Store.
 
