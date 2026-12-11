@@ -11,7 +11,6 @@ import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Alert } from 'react-native';
 import App from '../App';
-import { netSalary } from '../src/calc/payroll';
 import { annualTax } from '../src/calc/tax';
 import { rm } from '../src/ui/theme';
 
@@ -24,7 +23,6 @@ jest.mock('expo-splash-screen', () => ({
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
-jest.mock('react-native-view-shot', () => ({ captureRef: jest.fn(() => Promise.resolve('file:///tmp/kad.png')) }));
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(() => Promise.resolve(true)),
   shareAsync: jest.fn(() => Promise.resolve()),
@@ -100,15 +98,10 @@ beforeAll(() => {
   jest.spyOn(Animated, 'spring').mockImplementation(instant);
 });
 
-const expectedNet = (gross, opts = {}) => {
-  const tax = annualTax({ monthlyGross: gross, age60: !!opts.age60 });
-  return netSalary({ gross, age60: !!opts.age60, includeSkbbk: opts.skbbk ?? true, pcb: tax.monthlyEstimate }).net;
-};
-
 async function renderApp() {
   await render(<App />);
   // tunggu profil dimuat dari storan
-  await screen.findByText('Gaji bersih anggaran');
+  await screen.findByText('Cukai setahun anggaran');
 }
 
 // biar pemasa simpan (debounce) dan notifikasi selesai supaya Jest boleh keluar bersih
@@ -123,65 +116,16 @@ beforeEach(async () => {
 describe('Splash screen', () => {
   test('splash natif disembunyikan selepas profil dimuat, lapisan animasi hilang', async () => {
     await render(<App />);
-    await screen.findByText('Gaji bersih anggaran');
+    await screen.findByText('Cukai setahun anggaran');
     await waitFor(() => expect(SplashScreen.hideAsync).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText('KIRA GAJI sedang dibuka')).toBeNull(), { timeout: 2000 });
-  });
-});
-
-describe('Tab Gaji', () => {
-  test('memaparkan gaji bersih lalai yang betul', async () => {
-    await renderApp();
-    await waitFor(() => expect(screen.getByLabelText(rm(expectedNet(3500)))).toBeTruthy());
-    expect(screen.getByText('Potongan bulanan')).toBeTruthy();
-    expect(screen.getByText('Caruman majikan (bukan potongan anda)')).toBeTruthy();
-  });
-
-  test('mengemas kini bila gaji diubah', async () => {
-    await renderApp();
-    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '5000');
-    await waitFor(() => expect(screen.getByLabelText(rm(expectedNet(5000)))).toBeTruthy());
-  });
-
-  test('pilihan 60 tahun ke atas mengubah KWSP', async () => {
-    await renderApp();
-    await fireEvent.press(screen.getByText('60 tahun ke atas'));
-    await waitFor(() => expect(screen.getByText('KWSP (0%)')).toBeTruthy());
-    expect(screen.getByText('PERKESO majikan (1.25%)')).toBeTruthy();
-    expect(screen.queryByText('SIP')).toBeNull();
-  });
-
-  test('LINDUNG 24 Jam boleh dimatikan', async () => {
-    await renderApp();
-    // muncul pada suis dan pada baris potongan
-    expect(screen.getAllByText('LINDUNG 24 Jam')).toHaveLength(2);
-    await fireEvent(screen.getByRole('switch'), 'valueChange', false);
-    await waitFor(() => expect(screen.getByLabelText(rm(expectedNet(3500, { skbbk: false })))).toBeTruthy());
-    // baris potongan hilang, hanya label suis tinggal
-    expect(screen.getAllByText('LINDUNG 24 Jam')).toHaveLength(1);
-  });
-
-  test('butang kongsi membuka helaian kongsi', async () => {
-    await renderApp();
-    await act(async () => {
-      await fireEvent.press(screen.getByLabelText('Kongsi sebagai gambar'));
-    });
-    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/kad.png', expect.any(Object)));
-  });
-
-  test('profil disimpan ke storan', async () => {
-    await renderApp();
-    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '4200');
-    await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalled(), { timeout: 2000 });
-    const saved = JSON.parse(AsyncStorage.setItem.mock.calls.at(-1)[1]);
-    expect(saved.gross).toBe('4200');
   });
 });
 
 describe('Tab Cukai', () => {
   test('susunan bahagian dan ringkasan', async () => {
     await renderApp();
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     await screen.findByText('Cukai setahun anggaran');
     for (const h of ['PENDAPATAN', 'PELEPASAN', 'REBAT & PCB']) expect(screen.getByText(h)).toBeTruthy();
     expect(screen.getByText('Ringkasan pengiraan')).toBeTruthy();
@@ -189,7 +133,7 @@ describe('Tab Cukai', () => {
 
   test('PCB dipotong memaparkan bayaran balik', async () => {
     await renderApp();
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     await fireEvent.changeText(await screen.findByLabelText('PCB sudah dipotong tahun ini (Borang EA / e-Data PCB)'), '500');
     await waitFor(() => expect(screen.getByText('Anggaran bayaran balik')).toBeTruthy());
   });
@@ -197,7 +141,7 @@ describe('Tab Cukai', () => {
   test('katalog pelepasan mengurangkan cukai', async () => {
     await renderApp();
     await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '8000');
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     const before = annualTax({ monthlyGross: 8000 }).taxPayable;
     await waitFor(() => expect(screen.getByLabelText(rm(before))).toBeTruthy());
 
@@ -210,7 +154,7 @@ describe('Tab Cukai', () => {
 
   test('butiran pelepasan dalam ringkasan boleh dibuka', async () => {
     await renderApp();
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     await fireEvent.press(await screen.findByText('Jumlah pelepasan ▾'));
     expect(screen.getByText('Jumlah pelepasan ▴')).toBeTruthy();
     expect(screen.getByText('Individu')).toBeTruthy();
@@ -218,7 +162,7 @@ describe('Tab Cukai', () => {
 
   test('panduan ? dibuka dan ditutup', async () => {
     await renderApp();
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     await fireEvent.press(screen.getByLabelText('Panduan'));
     expect(await screen.findByText('Cara guna: Cukai tahunan')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Faham'));
@@ -227,46 +171,14 @@ describe('Tab Cukai', () => {
 });
 
 describe('Teks yang jelas', () => {
-  test('lencana tahun taksiran, petunjuk PERKESO dan PCB bawah RM10', async () => {
+  test('lencana tahun taksiran dan PCB bawah RM10', async () => {
     await renderApp();
     expect(screen.getByText(new RegExp('Tahun taksiran ' + new Date().getFullYear()))).toBeTruthy();
-    expect(screen.getByText('PERKESO, SIP, LINDUNG')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     const tax = annualTax({ monthlyGross: 3500 });
     if (tax.taxPayable > 0 && tax.monthlyEstimate === 0) expect(await screen.findByText('PCB tidak dipotong (bawah RM10 sebulan)')).toBeTruthy();
   });
 
-  test('zakat tanpa nisab meminta pilih negeri', async () => {
-    await renderApp();
-    await fireEvent.press(screen.getByText('Zakat'));
-    expect(await screen.findByText('Pilih negeri atau isi nisab')).toBeTruthy();
-  });
-});
-
-describe('Tab Zakat', () => {
-  test('negeri WP mengisi nisab, kaedah bersih dan rebat ke tab Cukai', async () => {
-    await renderApp();
-    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '6000');
-    await fireEvent.press(screen.getByText('Zakat'));
-    await fireEvent.press(await screen.findByLabelText('Wilayah Persekutuan'));
-    await waitFor(() => expect(screen.getByLabelText('Nisab setahun').props.value).toBe('33996'));
-    expect(screen.getByText(/PPZ-MAIWP/)).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Kaedah bersih'));
-    expect(await screen.findByText('Had kifayah (tolakan)')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Kaedah kasar'));
-
-    await fireEvent.press(screen.getByLabelText('Guna sebagai rebat cukai'));
-    expect(await screen.findByText('Cukai setahun anggaran')).toBeTruthy();
-    await waitFor(() => expect(screen.getByLabelText('Zakat dibayar setahun').props.value).toBe(String(72000 * 0.025)));
-  });
-
-  test('negeri tanpa nisab meminta pengguna isi sendiri', async () => {
-    await renderApp();
-    await fireEvent.press(screen.getByText('Zakat'));
-    await fireEvent.press(await screen.findByLabelText('Negeri Sembilan'));
-    expect(await screen.findByText(/Nisab Negeri Sembilan belum dimuatkan/)).toBeTruthy();
-  });
 });
 
 describe('Tab Resit', () => {
@@ -320,7 +232,7 @@ describe('Tab Resit', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ category: 'lifestyle', amount: 3000, note: 'Telefon' });
 
-    await fireEvent.press(screen.getByText('Cukai'));
+    await fireEvent.press(screen.getByText('Cukai LHDN'));
     const expected = annualTax({ monthlyGross: 8000, reliefInputs: { lifestyle: '3000' } }).taxPayable;
     await waitFor(() => expect(screen.getByLabelText(rm(expected))).toBeTruthy());
     await fireEvent.press(screen.getByLabelText('Gaya hidup, dituntut RM 2,500.00'));
@@ -475,5 +387,35 @@ describe('Langganan', () => {
     });
     await waitFor(() => expect(N.scheduleNotificationAsync).toHaveBeenCalled());
     expect(N.scheduleNotificationAsync.mock.calls[0][0].trigger).toMatchObject({ type: 'monthly', day: 1 });
+  });
+});
+
+describe('Fokus cukai LHDN', () => {
+  test('hanya tab Cukai LHDN dan Resit; tiada gaji bersih atau zakat', async () => {
+    await renderApp();
+    expect(screen.getByText('Cukai LHDN')).toBeTruthy();
+    expect(screen.getByText('Resit')).toBeTruthy();
+    expect(screen.queryByText('Gaji bersih anggaran')).toBeNull();
+    expect(screen.queryByText('Zakat', { exact: true })).toBeNull();
+    expect(screen.queryByLabelText('Kongsi sebagai gambar')).toBeNull();
+  });
+
+  test('pilihan 60 tahun ke atas dalam tab cukai mengubah cukai', async () => {
+    await renderApp();
+    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '9000');
+    const a = annualTax({ monthlyGross: 9000 }).taxPayable;
+    await waitFor(() => expect(screen.getByLabelText(rm(a))).toBeTruthy());
+    await fireEvent.press(screen.getByText('60 tahun ke atas'));
+    const b = annualTax({ monthlyGross: 9000, age60: true }).taxPayable;
+    await waitFor(() => expect(screen.getByLabelText(rm(b))).toBeTruthy());
+  });
+
+  test('set semula memulihkan nilai asal', async () => {
+    await renderApp();
+    await fireEvent.changeText(screen.getByLabelText('Gaji kasar bulanan'), '9000');
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('Set semula'));
+    });
+    await waitFor(() => expect(screen.getByLabelText('Gaji kasar bulanan').props.value).toBe('3500'));
   });
 });

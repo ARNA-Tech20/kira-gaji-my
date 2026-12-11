@@ -52,7 +52,7 @@ export default function AnimatedSplash({ ready, onDone }) {
         }}
       >
         <Text style={st.name}>KIRA GAJI</Text>
-        <Text style={st.tag}>GAJI · CUKAI · RESIT · ZAKAT</Text>
+        <Text style={st.tag}>CUKAI LHDN · PELEPASAN · RESIT</Text>
       </Animated.View>
     </Animated.View>
   );

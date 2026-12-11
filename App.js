@@ -4,9 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 
-import { netSalary } from './src/calc/payroll';
 import { annualTax } from './src/calc/tax';
-import { zakatCompare } from './src/calc/zakat';
 import { RATES } from './src/calc/rates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_PROFILE, loadProfile, saveProfileDebounced, resetProfile } from './src/storage';
@@ -17,25 +15,21 @@ import { showRewardedAd } from './src/components/rewarded';
 import Paywall from './src/ui/Paywall';
 import { loadReceipts } from './src/receiptStore';
 import { mergeReceiptInputs } from './src/calc/receipts';
-import { shareCard } from './src/share';
 import AdBanner from './src/components/AdBanner';
 
 import { THEMES, SEG, rm, num, fmtDate } from './src/ui/theme';
 import { AnimatedNumber, FadeIn, PressableScale } from './src/ui/motion';
 import {
-  TabBar, MoneyField, LockedField, ToggleRow, Stepper, Segmented, Card, Row, BreakdownBar, Legend, HelpSheet, StatusBanner, SectionHeader,
+  TabBar, MoneyField, LockedField, ToggleRow, Stepper, Segmented, Card, Row, HelpSheet, StatusBanner, SectionHeader,
 } from './src/ui/components';
 import { HELP } from './src/ui/help';
 import ReliefAccordion from './src/ui/ReliefAccordion';
 import ReceiptsTab from './src/ui/ReceiptsTab';
 import AnimatedSplash from './src/ui/Splash';
-import { StatePicker, StateSourceNote, MethodCompare, HadKifayahForm } from './src/ui/ZakatPanel';
 
 const TABS = [
-  { key: 'gaji', label: 'Gaji', icon: 'wallet-outline' },
-  { key: 'cukai', label: 'Cukai', icon: 'calculator-outline' },
+  { key: 'cukai', label: 'Cukai LHDN', icon: 'calculator-outline' },
   { key: 'resit', label: 'Resit', icon: 'receipt-outline' },
-  { key: 'zakat', label: 'Zakat', icon: 'leaf-outline' },
 ];
 
 export default function App() {
@@ -53,7 +47,7 @@ export default function App() {
 
 function Main({ onReady }) {
   const t = useColorScheme() === 'dark' ? THEMES.dark : THEMES.light;
-  const [tab, setTab] = useState('gaji');
+  const [tab, setTab] = useState('cukai');
   const [profile, setProfile] = useState(DEFAULT_PROFILE);
   const [loaded, setLoaded] = useState(false);
   const [toast, setToast] = useState('');
@@ -67,7 +61,6 @@ function Main({ onReady }) {
   const [paywall, setPaywall] = useState(null); // { reason, onUnlocked }
   const [profiles, setProfiles] = useState({ active: 'p1', list: [{ id: 'p1', name: 'Saya' }] });
   const [pdfRewards, setPdfRewards] = useState({});
-  const shareRef = useRef(null);
   const scrollRef = useRef(null);
   const limits = limitsFor(tier);
   const profilesRef = useRef(profiles);
@@ -212,46 +205,9 @@ function Main({ onReady }) {
     return Math.max(0, Math.round((base.taxPayable - tax.taxPayable) * 100) / 100);
   }, [P.gross, P.bonus, P.spouse, P.children, M, P.age60, tax.taxPayable]);
 
-  const pay = useMemo(
-    () => netSalary({ gross: num(P.gross), age60: P.age60, includeSkbbk: P.skbbk, pcb: tax.monthlyEstimate }),
-    [P.gross, P.age60, P.skbbk, tax.monthlyEstimate]
-  );
-  const zc = useMemo(
-    () =>
-      zakatCompare({
-        annualIncome: num(P.gross) * 12 + num(P.bonus),
-        nisab: num(P.nisab),
-        counts: P.hk || {},
-        epfAnnual: pay.epf * 12,
-      }),
-    [P.gross, P.bonus, P.nisab, P.hk, pay.epf]
-  );
-  const zakat = P.zakatMethod === 'bersih' ? zc.bersih : zc.kasar;
-
-  // Pilih negeri: isi nisab automatik jika nilai disahkan ada
-  const pickState = (st) =>
-    setProfile((p) => ({ ...p, zakatState: st.key, nisab: st.nisab ? String(st.nisab) : p.nisab }));
-
-  const segments = [
-    { key: 'net', label: 'Bersih', value: Math.max(0, pay.net), color: SEG.net },
-    { key: 'epf', label: 'KWSP', value: pay.epf, color: SEG.epf },
-    { key: 'perkeso', label: ['PERKESO', pay.eis > 0 && 'SIP', pay.skbbk > 0 && 'LINDUNG'].filter(Boolean).join(', '), value: pay.socso + pay.eis + pay.skbbk, color: SEG.perkeso },
-    { key: 'pcb', label: 'PCB', value: pay.pcb, color: SEG.pcb },
-  ];
-
-  const onShare = async () => {
-    const r = await shareCard(shareRef);
-    if (!r.ok) flash('Tidak dapat berkongsi pada peranti ini');
-  };
   const onReset = async () => {
     setProfile(await resetProfile());
     flash('Nilai asal dipulihkan');
-  };
-  const applyZakatRebate = () => {
-    set('zakatPaid')(String(zakat.annual));
-    setTab('cukai');
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
-    flash(locked.zakat ? 'Rebat zakat ikut resit yang disimpan' : 'Zakat dimasukkan sebagai rebat cukai');
   };
 
   const s = makeStyles(t);
@@ -329,69 +285,6 @@ function Main({ onReady }) {
             </FadeIn>
           )}
 
-          {tab === 'gaji' && (
-            <>
-              <FadeIn delay={60}>
-                <View ref={shareRef} collapsable={false} style={{ backgroundColor: t.bg }}>
-                  <View style={s.hero}>
-                    <Text style={s.heroLabel}>Gaji bersih anggaran</Text>
-                    <AnimatedNumber value={pay.net} format={rm} style={s.heroValue} />
-                    <Text style={s.heroSub}>daripada {rm(pay.gross)} · {pay.gross > 0 ? Math.round((pay.net / pay.gross) * 100) : 0}% dibawa pulang</Text>
-                    <BreakdownBar segments={segments} total={pay.gross} trackColor={t.heroTrack} />
-                    <Legend segments={segments} color={t.heroText} mutedColor={t.heroMuted} />
-                  </View>
-                  <Text style={s.watermark}>KIRA GAJI MY · anggaran sahaja</Text>
-                </View>
-              </FadeIn>
-
-              <FadeIn delay={120}>
-                <SectionHeader icon="options-outline" title="Tetapan" t={t} first />
-                <Segmented
-                  options={[
-                    { key: 'bawah', label: 'Bawah 60 tahun' },
-                    { key: '60', label: '60 tahun ke atas' },
-                  ]}
-                  value={P.age60 ? '60' : 'bawah'}
-                  onChange={(k) => set('age60')(k === '60')}
-                  t={t}
-                />
-                <ToggleRow
-                  icon="shield-checkmark-outline"
-                  label="LINDUNG 24 Jam"
-                  hint="0.75% · sukarela bagi warganegara"
-                  value={P.skbbk}
-                  onChange={set('skbbk')}
-                  t={t}
-                />
-              </FadeIn>
-
-              <FadeIn delay={180}>
-                <Card title="Potongan bulanan" t={t}>
-                  <Row k={P.age60 ? 'KWSP (0%)' : 'KWSP (11%)'} v={rm(pay.epf)} dot={SEG.epf} t={t} />
-                  {!P.age60 && <Row k="PERKESO" v={rm(pay.socso)} dot={SEG.perkeso} t={t} />}
-                  {!P.age60 && <Row k="SIP" v={rm(pay.eis)} dot={SEG.perkeso} t={t} />}
-                  {P.skbbk && <Row k="LINDUNG 24 Jam" v={rm(pay.skbbk)} dot={SEG.perkeso} t={t} />}
-                  <Row k="PCB (anggaran)" v={rm(pay.pcb)} dot={SEG.pcb} t={t} />
-                  <Row k="Jumlah potongan" v={rm(pay.totalDeductions)} t={t} bold />
-                </Card>
-                <Card title="Caruman majikan (bukan potongan anda)" t={t}>
-                  <Row k={P.age60 ? 'KWSP majikan (4%)' : 'KWSP majikan'} v={rm(pay.employer.epf)} t={t} />
-                  {P.age60 && <Row k="PERKESO majikan (1.25%)" v={rm(pay.employer.socso)} t={t} />}
-                </Card>
-              </FadeIn>
-
-              <FadeIn delay={240} style={s.actions}>
-                <PressableScale onPress={onShare} wrapStyle={{ flex: 1 }} style={s.primaryBtn} accessibilityLabel="Kongsi sebagai gambar">
-                  <Ionicons name="share-social-outline" size={18} color={t.accentText} />
-                  <Text style={s.primaryText}>Kongsi gambar</Text>
-                </PressableScale>
-                <PressableScale onPress={onReset} style={s.ghostBtn} accessibilityLabel="Set semula">
-                  <Ionicons name="refresh" size={18} color={t.text} />
-                </PressableScale>
-              </FadeIn>
-            </>
-          )}
-
           {tab === 'cukai' && (
             <>
               <FadeIn delay={60}>
@@ -431,6 +324,15 @@ function Main({ onReady }) {
               <FadeIn delay={100}>
                 <SectionHeader icon="cash-outline" title="Pendapatan" t={t} first />
                 <MoneyField label="Bonus / pendapatan lain setahun" value={P.bonus} onChange={set('bonus')} t={t} />
+                <Segmented
+                  options={[
+                    { key: 'bawah', label: 'Bawah 60 tahun' },
+                    { key: '60', label: '60 tahun ke atas' },
+                  ]}
+                  value={P.age60 ? '60' : 'bawah'}
+                  onChange={(k) => set('age60')(k === '60')}
+                  t={t}
+                />
 
                 <SectionHeader icon="pricetags-outline" title="Pelepasan" t={t} />
                 <ToggleRow icon="people-outline" label="Pasangan tiada pendapatan" value={P.spouse} onChange={set('spouse')} t={t} />
@@ -515,6 +417,10 @@ function Main({ onReady }) {
                     </>
                   )}
                 </Card>
+                <Pressable onPress={onReset} style={s.resetLink} accessibilityRole="button" accessibilityLabel="Set semula">
+                  <Ionicons name="refresh" size={14} color={t.muted} />
+                  <Text style={{ color: t.muted, fontSize: 13, fontWeight: '600' }}>Set semula semua nilai</Text>
+                </Pressable>
               </FadeIn>
             </>
           )}
@@ -538,69 +444,12 @@ function Main({ onReady }) {
             />
           )}
 
-          {tab === 'zakat' && (
-            <>
-              <FadeIn delay={60}>
-                <View style={s.hero}>
-                  <Text style={s.heroLabel}>
-                    {num(P.nisab) === 0 ? 'Pilih negeri atau isi nisab' : zakat.eligible ? 'Zakat setahun' : 'Belum mencapai nisab'}
-                  </Text>
-                  <AnimatedNumber value={zakat.annual} format={rm} style={s.heroValue} />
-                  <View style={s.heroChips}>
-                    <View style={s.chip}>
-                      <Text style={s.chipText}>Asas {rm(zakat.base)}</Text>
-                    </View>
-                    {zakat.eligible && (
-                      <View style={s.chip}>
-                        <Text style={s.chipText}>≈ {rm(zakat.monthly)}/bulan</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </FadeIn>
-
-              <FadeIn delay={120}>
-                <SectionHeader icon="cash-outline" title="Pendapatan" t={t} first />
-                <MoneyField label="Bonus / pendapatan lain setahun" value={P.bonus} onChange={set('bonus')} t={t} />
-                <SectionHeader icon="location-outline" title="Negeri & nisab" t={t} />
-                <StatePicker value={P.zakatState} onPick={pickState} t={t} />
-                <MoneyField label="Nisab setahun" value={P.nisab} onChange={set('nisab')} placeholder="cth. 33,996" t={t} />
-                <StateSourceNote stateKey={P.zakatState} t={t} />
-                <SectionHeader icon="git-compare-outline" title="Kaedah" t={t} />
-                <MethodCompare compare={zc} value={P.zakatMethod} onChange={set('zakatMethod')} t={t} />
-                {P.zakatMethod === 'bersih' && (
-                  <HadKifayahForm
-                    counts={P.hk || {}}
-                    onChange={set('hk')}
-                    deductions={zc.deductions}
-                    stateKey={P.zakatState}
-                    t={t}
-                  />
-                )}
-              </FadeIn>
-
-              <FadeIn delay={180}>
-                <PressableScale
-                  onPress={applyZakatRebate}
-                  disabled={!zakat.eligible}
-                  style={s.primaryBtn}
-                  accessibilityLabel="Guna sebagai rebat cukai"
-                >
-                  <Ionicons name="swap-horizontal" size={18} color={t.accentText} />
-                  <Text style={s.primaryText}>Guna sebagai rebat cukai</Text>
-                </PressableScale>
-                <Text style={s.note}>
-                  Bayar sebelum 31 Disember untuk dapat rebat cukai tahun ini. Untuk kepastian kaedah, rujuk pusat zakat negeri anda.
-                </Text>
-              </FadeIn>
-            </>
-          )}
         </View>
 
         <View style={s.disclaimer}>
           <Text style={s.note}>
-            Anggaran sahaja. Bukan nasihat cukai atau kewangan dan tidak berkaitan dengan LHDN, KWSP, PERKESO atau mana-mana
-            pusat zakat. PCB sebenar dikira oleh majikan menggunakan kaedah rasmi LHDN. Kadar disemak {fmtDate(RATES.lastVerified)}.
+            Anggaran cukai pendapatan individu pemastautin sahaja. Bukan nasihat cukai dan tidak berkaitan dengan LHDN. Jumlah
+            muktamad ialah yang dikira dalam e-Filing (MyTax). Kadar disemak {fmtDate(RATES.lastVerified)}.
           </Text>
           {RATES.sources.map((src) => (
             <Text key={src.url} style={s.link} onPress={() => Linking.openURL(src.url)}>
@@ -663,21 +512,7 @@ const makeStyles = (t) =>
     heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
     chip: { backgroundColor: t.heroTrack, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
     chipText: { color: t.heroText, fontSize: 12, fontWeight: '600' },
-    watermark: { color: t.muted, fontSize: 11, textAlign: 'center', marginBottom: 12 },
-    actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
-    primaryBtn: {
-      flexDirection: 'row',
-      gap: 8,
-      backgroundColor: t.accent,
-      borderRadius: 16,
-      paddingVertical: 15,
-      paddingHorizontal: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexGrow: 1,
-    },
-    primaryText: { color: t.accentText, fontWeight: '700', fontSize: 15 },
-    ghostBtn: { width: 52, height: 52, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' },
+    resetLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, marginTop: 4 },
     note: { color: t.muted, fontSize: 12, lineHeight: 18, marginTop: 10 },
     disclaimer: { marginTop: 28, borderTopWidth: 1, borderTopColor: t.line, paddingTop: 12 },
     link: { color: t.accent, fontSize: 12, marginTop: 6 },

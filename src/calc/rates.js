@@ -58,8 +58,7 @@ export const RATES = {
   pcbMinimum: 10,
 
   sources: [
-    { label: 'LHDN - Kadar cukai pendapatan individu', url: 'https://www.hasil.gov.my' },
-    { label: 'KWSP - Kadar caruman', url: 'https://www.kwsp.gov.my' },
-    { label: 'PERKESO - Jadual caruman Akta 4, Akta 800, LINDUNG 24 Jam', url: 'https://www.perkeso.gov.my' },
+    { label: 'LHDN - Kadar cukai dan pelepasan individu', url: 'https://www.hasil.gov.my' },
+    { label: 'MyTax - e-Filing', url: 'https://mytax.hasil.gov.my' },
   ],
 };

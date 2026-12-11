@@ -1,6 +1,8 @@
 # Kira Gaji MY
 
-Kalkulator gaji bersih, cukai pendapatan dan zakat pendapatan untuk pekerja Malaysia. Offline, tanpa daftar akaun, BM.
+Kalkulator cukai pendapatan individu LHDN (pelepasan, PCB, bayaran balik) dan penyimpan resit cukai untuk pembayar cukai Malaysia. Offline, tanpa daftar akaun, BM.
+
+> Sejak Disember 2026 app ini fokus kepada cukai LHDN sahaja. Tab Gaji bersih dan Zakat telah dibuang; `payroll.js` dikekalkan kerana pelepasan KWSP dan PERKESO dikira daripadanya.
 
 ## 1. Cara jalankan
 
@@ -20,7 +22,6 @@ npx expo run:android   # AdMob perlukan development build; Expo Go akan sembunyi
 ```
 
 - Profil (gaji, pelepasan, nisab) disimpan automatik dalam telefon.
-- Butang "Kongsi sebagai gambar" menangkap kad gaji bersih dan buka WhatsApp/Telegram.
 - Iklan guna **ID ujian Google** dalam mod dev. Sebelum terbit, ganti `PROD_BANNER_ID` dalam `src/components/AdBanner.js` dan `androidAppId` dalam `app.json` dengan ID AdMob anda sendiri.
 
 Uji enjin kiraan (tanpa telefon):
@@ -34,14 +35,13 @@ node --test tests/calc.test.mjs
 | Fail | Fungsi |
 |---|---|
 | `src/calc/rates.js` | Semua kadar rasmi + tarikh semakan. **Satu-satunya fail yang perlu dikemas kini setiap tahun.** |
-| `src/calc/payroll.js` | KWSP, PERKESO, SIP, LINDUNG 24 Jam, gaji bersih |
+| `src/calc/payroll.js` | Caruman KWSP dan PERKESO (asas pelepasan cukai) |
 | `src/calc/tax.js` | Pelepasan, pendapatan bercukai, cukai progresif, rebat RM400, rebat zakat |
-| `src/calc/zakat.js` | Zakat pendapatan (kaedah kasar/bersih, nisab dimasukkan pengguna) |
 | `src/calc/receipts.js` | Folder resit ikut kategori, jumlah ikut tahun, had, gabung ke kiraan cukai |
 | `src/receiptStore.js` | Simpan resit: metadata AsyncStorage, gambar `documentDirectory/resit/<kategori>/` |
 | `src/pdf/receiptsHtml.js` · `receiptsPdf.js` | HTML A4 (ringkasan + 4 resit/halaman) → expo-print → kongsi |
 | `src/ui/ReceiptsTab.js` | Tab Resit: folder, senarai, borang tambah, pemapar gambar |
-| `App.js` | 4 tab: Gaji, Cukai, Resit, Zakat. Mod gelap automatik |
+| `App.js` | 2 tab: Cukai LHDN, Resit. Mod gelap automatik |
 | `tests/calc.test.mjs` | 7 ujian berbanding jadual rasmi |
 
 ## 3. Kadar yang digunakan (disemak 3 Nov 2026)
@@ -77,8 +77,7 @@ node --test tests/calc.test.mjs
 ## 6. Draf listing Play Store (ASO)
 
 - **Tajuk (30 aksara):** `Kira Gaji: KWSP PCB Zakat MY`
-- **Keterangan pendek (80):** `Kira gaji bersih, KWSP, PERKESO, PCB & zakat pendapatan. Offline, percuma, BM.`
-- **Tangkapan skrin 1–3:** hasil gaji bersih besar, pecahan cukai, zakat. Teks atas setiap skrin dalam BM.
+- **Teks listing terkini:** lihat `store/listing.md`.
 - **Penafian dalam keterangan:** "Aplikasi bebas. Tidak berkaitan dengan LHDN, KWSP atau PERKESO. Anggaran sahaja."
 
 ## 7. Senarai semak tahunan

@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { perkesoBand, netSalary } from '../src/calc/payroll.js';
 import { progressiveTax, annualTax } from '../src/calc/tax.js';
-import { zakatPendapatan } from '../src/calc/zakat.js';
 
 test('PERKESO pada siling RM6,000 sepadan jadual rasmi', () => {
   assert.equal(perkesoBand(6000, 0.002), 11.9); // SIP maksimum
@@ -42,14 +41,6 @@ test('Rebat RM400 hanya jika pendapatan bercukai <= RM35,000', () => {
 test('Rebat zakat tidak melebihi cukai', () => {
   const r = annualTax({ monthlyGross: 8000, zakatPaid: 999999 });
   assert.equal(r.taxPayable, 0);
-});
-
-test('Zakat bawah nisab = tidak wajib', () => {
-  const r = zakatPendapatan({ annualIncome: 20000, nisab: 25000 });
-  assert.equal(r.eligible, false);
-  assert.equal(r.annual, 0);
-  const r2 = zakatPendapatan({ annualIncome: 60000, nisab: 25000 });
-  assert.equal(r2.annual, 1500);
 });
 
 test('Insurans hayat dihadkan RM3,000', () => {
@@ -96,12 +87,3 @@ test('Pelepasan katalog mengurangkan pendapatan bercukai', () => {
   assert.ok(b.taxPayable < a.taxPayable);
 });
 
-test('Had kifayah Selangor + perbandingan kaedah', async () => {
-  const { hadKifayah, zakatCompare } = await import('../src/calc/zakat.js');
-  const hk = hadKifayah({ adult: 1, child7: 2 }, 6600);
-  assert.equal(hk.total, 14580 + 4944 + 2 * 4896 + 6600);
-  const c = zakatCompare({ annualIncome: 120000, nisab: 38748, counts: { adult: 1 }, epfAnnual: 13200 });
-  assert.equal(c.kasar.annual, 3000);
-  assert.equal(c.bersih.annual, Math.round((120000 - 14580 - 4944 - 13200) * 0.025 * 100) / 100);
-  assert.ok(c.diff > 0);
-});
